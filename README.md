@@ -18,7 +18,7 @@ FORM: Rack-mounted workstation manual; the direct artifact-led structure is the 
 [![Plugins](https://img.shields.io/badge/Plugins-72_locked-A3BE8C?style=for-the-badge)](lazy-lock.json)
 
 ```console
-$ git clone git@github.com:RigelNana/nvim-conf.git "${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
+$ git clone https://github.com/RigelNana/nvim-conf.git "${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
 $ nvim
 ```
 
@@ -85,6 +85,7 @@ flowchart LR
 - Neovim `0.12+`
 - Git
 - A terminal with true color and a Nerd Font
+- Node.js and npm (required to build the JavaScript debugger adapter)
 - Optional tools for the languages you use: `clangd`, `gopls`, `rust-analyzer`, `pyrefly`, `ruff`, `oxlint`, `neocmakelsp`
 - Optional execution/debug tools: `cmake`, `ninja`, `xmake`, `cargo`, `codelldb`, `dlv`, Docker
 
@@ -94,7 +95,7 @@ Back up an existing configuration, then clone:
 
 ```bash
 mv "${XDG_CONFIG_HOME:-$HOME/.config}/nvim" "${XDG_CONFIG_HOME:-$HOME/.config}/nvim.bak"
-git clone git@github.com:RigelNana/nvim-conf.git "${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
+git clone https://github.com/RigelNana/nvim-conf.git "${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
 nvim
 ```
 
