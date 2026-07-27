@@ -24,6 +24,7 @@ vim.api.nvim_create_autocmd("BufEnter", {
 		local root = manifest and vim.fs.dirname(manifest) or vim.fs.root(args.buf, ".git")
 		if not root and vim.tbl_contains({
 			"rust", "python", "go", "javascript", "javascriptreact", "typescript", "typescriptreact", "c", "cpp",
+			"sh", "bash", "zsh", "bats",
 		}, vim.bo[args.buf].filetype) then
 			root = vim.fs.dirname(vim.api.nvim_buf_get_name(args.buf))
 		end
@@ -42,12 +43,14 @@ local shellcheck_severity = {
 	info = vim.diagnostic.severity.INFO,
 	style = vim.diagnostic.severity.HINT,
 }
+local shellcheck_ft = { sh = true, bash = true, zsh = true, bats = true }
 
 local function run_shellcheck(buf)
-	if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].filetype ~= "sh" then return end
+	if not vim.api.nvim_buf_is_valid(buf) or not shellcheck_ft[vim.bo[buf].filetype] then return end
 	if shellcheck_jobs[buf] then shellcheck_jobs[buf]:kill(15) end
 	local changedtick = vim.b[buf].changedtick
-	shellcheck_jobs[buf] = vim.system({ shellcheck, "--format=json1", "-" }, {
+	local dialect = ({ bash = "bash", zsh = "bash", bats = "bash", sh = "sh" })[vim.bo[buf].filetype] or "bash"
+	shellcheck_jobs[buf] = vim.system({ shellcheck, "--shell=" .. dialect, "--format=json1", "-" }, {
 		stdin = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"),
 		text = true,
 	}, vim.schedule_wrap(function(result)
@@ -72,10 +75,15 @@ local function run_shellcheck(buf)
 	end))
 end
 
-vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {
+vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave", "FileType" }, {
 	group = vim.api.nvim_create_augroup("ShellCheck", { clear = true }),
-	pattern = { "*.sh", "*.bash", "*.bats" },
-	callback = function(args) run_shellcheck(args.buf) end,
+	callback = function(args)
+		if args.event == "FileType" then
+			if shellcheck_ft[args.match] then run_shellcheck(args.buf) end
+			return
+		end
+		run_shellcheck(args.buf)
+	end,
 })
 
 -- Yank 高亮闪烁
@@ -106,10 +114,19 @@ vim.api.nvim_create_autocmd("BufEnter", {
 
 
 
--- C++ 模块文件识别
+-- Filetype recognition: C++ modules + shell dialects
 vim.filetype.add({
 	extension = {
 		cppm = "cpp",
 		ixx = "cpp",
+		bats = "bats",
+		bash = "bash",
+	},
+	pattern = {
+		[".*/%.bashrc"] = "bash",
+		[".*/%.bash_profile"] = "bash",
+		[".*/%.bash_aliases"] = "bash",
+		[".*/%.zshrc"] = "zsh",
+		[".*/%.zprofile"] = "zsh",
 	},
 })

@@ -10,6 +10,7 @@ return {
 				"vim", "vimdoc",
 			}
 			require("nvim-treesitter").install(parsers)
+			vim.treesitter.language.register("bash", "bats")
 			vim.api.nvim_create_autocmd("FileType", {
 				callback = function()
 					pcall(vim.treesitter.start)

@@ -61,6 +61,7 @@ flowchart LR
     M --> C[CMake / Xmake]
     M --> J[JS / TS]
     M --> Y[Python / uv / pixi]
+    M --> H[Shell / Bats]
     K --> A[nvim-dap]
     A --> N[Neotest]
 ```
@@ -72,7 +73,8 @@ flowchart LR
 | Navigation | Snacks, Oil, Flash, Dropbar, Bufferline | Files, symbols, projects, breadcrumbs, motions |
 | Intelligence | native LSP, blink.cmp, Treesitter | Completion, references, inlay hints, semantic structure |
 | Diagnostics | Trouble, tiny-inline-diagnostic, ShellCheck | Inline context, lists, live shell diagnostics |
-| Formatting | Conform | Go, Rust, C/C++, Python, JS/TS, JSON, CSS, HTML |
+| Shell | bashls, ShellCheck, shfmt, Bats, tealdeer | LSP, lint, format, tests, lookups, watch tools |
+| Formatting | Conform | Go, Rust, C/C++, Python, JS/TS, shell, JSON, CSS, HTML |
 | Execution | Overseer, Snacks terminal | Project-aware build/run/test/clean tasks |
 | Debugging | nvim-dap, DAP UI, codelldb, debugpy, Delve, vscode-js-debug | C/C++, Rust, Python, Go, Node, browser debugging |
 | Tests | Neotest | Rust, Go, Python, Vitest, Jest, CTest |
@@ -86,7 +88,8 @@ flowchart LR
 - Git
 - A terminal with true color and a Nerd Font
 - Node.js and npm (required to build the JavaScript debugger adapter)
-- Optional tools for the languages you use: `clangd`, `gopls`, `rust-analyzer`, `pyrefly`, `ruff`, `oxlint`, `neocmakelsp`
+- Optional tools for the languages you use: `clangd`, `gopls`, `rust-analyzer`, `pyrefly`, `ruff`, `oxlint`, `neocmakelsp`, `bash-language-server`
+- Optional shell tools: `shellcheck`, `shfmt`, `bats`, `tldr` (tealdeer), `entr`, `watchexec`, `viddy`, `curl` (cheat.sh)
 - Optional execution/debug tools: `cmake`, `ninja`, `xmake`, `cargo`, `codelldb`, `dlv`, Docker
 
 ### Install
@@ -123,6 +126,7 @@ nvim
 | `<leader>o` | Tasks | `oo` choose · `or` run · `ob` build · `op` test · `oc` clean |
 | `<leader>x` | Xmake | `xr` run · `xb` build · `xm` mode · `xa` arch · `xT` toolchain |
 | `<leader>v` | Ops | `vv` lazydocker · `vc/vC` Compose up/down · `vs` SSH |
+| `<leader>!` | Shell | `!f` filter · `!r` read · `!t` tldr · `!c` cheat.sh · `!h` bash help · `!b` run/bats · `!e/!w/!v` entr/watchexec/viddy |
 | `<leader>r` | Rust | `rr/rR` run · `rb/rB` build · `rd` debuggables · `rt` testables |
 | `-` / `<leader>e` | Filesystem | Oil parent directory / Snacks Explorer |
 | `H` / `L` | Buffers | Previous / next buffer |
@@ -153,6 +157,7 @@ Overseer then synthesizes only the tasks supported by that project. Xmake is del
 │   │   ├── keymap.lua           # operator surface
 │   │   ├── lazy.lua             # bootstrap
 │   │   ├── options.lua          # editor invariants
+│   │   ├── shell.lua            # filter/read, lookups, watch helpers
 │   │   └── tools.lua            # portable executable discovery
 │   ├── overseer/template
 │   │   └── languages.lua        # project-aware task synthesis
