@@ -5,6 +5,7 @@ return {
 		config = function()
 			local servers = {
 				"lua_ls",
+				"bashls",
 				"clangd",
 				"gopls",
 				"pyrefly",
@@ -24,6 +25,27 @@ return {
 			})
 
 			local tools = require("config.tools")
+			-- ShellCheck stays in autocmds.lua; disable bashls' copy to avoid duplicate diagnostics.
+			local bashls_cmd = { "bash-language-server", "start" }
+			local bashls_bin = vim.fn.exepath("bash-language-server")
+			if bashls_bin ~= "" then
+				bashls_cmd = { bashls_bin, "start" }
+			else
+				local bashls_js = tools.extension("mads-hartmann.bash-ide-vscode-*", "bash-language-server/bin/main.js")
+				if bashls_js then bashls_cmd = { "node", bashls_js, "start" } end
+			end
+			vim.lsp.config("bashls", {
+				cmd = bashls_cmd,
+				filetypes = { "sh", "bash", "zsh", "bats" },
+				settings = {
+					bashIde = {
+						shellcheckPath = "",
+						shfmt = {
+							path = vim.fn.executable("shfmt") == 1 and "shfmt" or "",
+						},
+					},
+				},
+			})
 			vim.lsp.config("pyrefly", {
 				cmd = { tools.executable("pyrefly", "meta.pyrefly-*", "bin/pyrefly"), "lsp" },
 			})

@@ -210,6 +210,32 @@ local function go_tasks(opts)
 	return tasks
 end
 
+local function bats_tasks(opts)
+	if vim.fn.executable("bats") ~= 1 then return {} end
+	local file = vim.api.nvim_buf_get_name(0)
+	local bats_file = file:match("%.bats$") and file
+		or vim.fs.find(function(name) return name:match("%.bats$") end, { path = opts.dir, type = "file", limit = 1 })[1]
+	if not bats_file and opts.filetype ~= "bats" then return {} end
+	local cwd = root(opts.dir, { ".git" }) or opts.dir
+	local tasks = {}
+	if bats_file then
+		add(tasks, "Bats: Current File", "bats", { bats_file }, cwd, { TAG.TEST })
+	end
+	local test_dirs = {}
+	for _, dir in ipairs({ "test", "tests", "spec" }) do
+		if vim.uv.fs_stat(cwd .. "/" .. dir) then test_dirs[#test_dirs + 1] = dir end
+	end
+	if #test_dirs > 0 then
+		add(tasks, "Bats: Test Suite", "bats", test_dirs, cwd, { TAG.TEST })
+	elseif bats_file then
+		add(tasks, "Bats: Recursive", "bats", { "--recursive", cwd }, cwd, { TAG.TEST })
+	end
+	if vim.fn.executable("shellcheck") == 1 and bats_file then
+		add(tasks, "Shell: ShellCheck", "shellcheck", { "--external-sources", bats_file }, cwd)
+	end
+	return tasks
+end
+
 local function cpp_tasks(opts)
 	local xmake = vim.fs.find("xmake.lua", { path = opts.dir, upward = true })[1]
 	local cwd = xmake and vim.fs.dirname(xmake)
@@ -270,6 +296,10 @@ return {
 			vim.list_extend(tasks, python_tasks(opts))
 		end
 		if vim.fs.find({ "xmake.lua", "CMakeLists.txt" }, { path = opts.dir, upward = true })[1] then vim.list_extend(tasks, cpp_tasks(opts)) end
+		local has_bats = opts.filetype == "bats"
+			or (vim.api.nvim_buf_get_name(0):match("%.bats$") ~= nil)
+			or vim.fs.find(function(name) return name:match("%.bats$") end, { path = opts.dir, type = "file", limit = 1 })[1]
+		if has_bats then vim.list_extend(tasks, bats_tasks(opts)) end
 		return tasks
 	end,
 }

@@ -155,6 +155,18 @@ map("n", "<leader>oT", function()
 	if task then task:open_output("horizontal") else vim.notify("No task output", vim.log.levels.WARN) end
 end, { desc = "Open Last Task Terminal" })
 
+-- Shell filter/read primitives (`:%!cmd`, `:r !cmd`) and quick lookups.
+local shell = require("config.shell")
+map({ "n", "v" }, "<leader>!f", function() shell.filter() end, { desc = "Filter Through Command" })
+map("n", "<leader>!r", function() shell.read() end, { desc = "Read Command Output" })
+map("n", "<leader>!t", function() shell.tldr() end, { desc = "tealdeer (tldr)" })
+map("n", "<leader>!c", function() shell.cheat() end, { desc = "cheat.sh" })
+map("n", "<leader>!h", function() shell.bash_help() end, { desc = "Bash Help" })
+map("n", "<leader>!b", function() shell.run_file() end, { desc = "Run Shell / Bats File" })
+map("n", "<leader>!e", function() shell.entr() end, { desc = "entr Watch" })
+map("n", "<leader>!w", function() shell.watchexec() end, { desc = "watchexec Watch" })
+map("n", "<leader>!v", function() shell.viddy() end, { desc = "viddy Watch" })
+
 -- External tools use the existing Snacks terminal instead of wrapper plugins.
 map("n", "<leader>vv", function() Snacks.terminal.toggle({ "lazydocker" }, { win = { position = "float" } }) end, { desc = "Lazydocker" })
 map("n", "<leader>vc", function() Snacks.terminal.toggle({ "docker", "compose", "up" }, { cwd = vim.fn.getcwd() }) end, { desc = "Compose Up" })

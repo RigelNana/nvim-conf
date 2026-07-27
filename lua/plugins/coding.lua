@@ -83,10 +83,18 @@ return {
 				json = { "oxfmt" },
 				css = { "oxfmt" },
 				html = { "oxfmt" },
+				sh = { "shfmt" },
+				bash = { "shfmt" },
+				zsh = { "shfmt" },
+				bats = { "shfmt" },
 				["_"] = { "trim_whitespace" },
 			},
 			formatters = {
 				oxfmt = { command = "oxfmt" },
+				shfmt = {
+					command = "shfmt",
+					prepend_args = { "-i", "2", "-ci", "-bn" },
+				},
 				ruff_format = {
 					command = require("config.tools").executable("ruff", "charliermarsh.ruff-*", "bundled/libs/bin/ruff"),
 				},
