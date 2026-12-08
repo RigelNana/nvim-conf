@@ -2,6 +2,7 @@ return {
 	{
 		"moonbit-community/moonbit.nvim",
 		ft = { "moonbit" },
+		event = { "BufReadPre moon.mod.json", "BufReadPre moon.pkg" },
 		opts = {
 			mooncakes = {
 				virtual_text = true,

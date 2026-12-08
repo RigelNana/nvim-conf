@@ -3,6 +3,11 @@ return {
 		"neovim/nvim-lspconfig",
 		event = { "BufReadPost", "BufNewFile" },
 		config = function()
+			-- 统一为所有 LSP 注入 blink.cmp 补全能力
+			vim.lsp.config("*", {
+				capabilities = require("blink.cmp").get_lsp_capabilities(),
+			})
+
 			local servers = {
 				"lua_ls",
 				"clangd",
@@ -11,6 +16,10 @@ return {
 				"ruff",
 				"oxlint",
 				"neocmake",
+				"tinymist",
+				"markdown_oxide",
+				"taplo",
+				"yamlls",
 			}
 
 			-- [Lua]
@@ -24,26 +33,37 @@ return {
 			})
 
 			local tools = require("config.tools")
+			local pyrefly_bin = tools.executable("pyrefly", "meta.pyrefly-*", "bin/pyrefly")
+			local ruff_bin = tools.executable("ruff", "charliermarsh.ruff-*", "bundled/libs/bin/ruff")
+			local oxlint_bin = vim.fn.exepath("oxlint")
 			vim.lsp.config("pyrefly", {
-				cmd = { tools.executable("pyrefly", "meta.pyrefly-*", "bin/pyrefly"), "lsp" },
+				cmd = { pyrefly_bin, "lsp" },
 			})
 			vim.lsp.config("ruff", {
-				cmd = { tools.executable("ruff", "charliermarsh.ruff-*", "bundled/libs/bin/ruff"), "server" },
+				cmd = { ruff_bin, "server" },
 			})
 			vim.lsp.config("oxlint", {
-				cmd = { vim.fn.exepath("oxlint"), "--lsp" },
+				cmd = { oxlint_bin ~= "" and oxlint_bin or "oxlint", "--lsp" },
 				root_dir = function(bufnr, on_dir)
 					on_dir(vim.fs.root(bufnr, { "package.json", "tsconfig.json", ".git" }))
 				end,
 			})
 			vim.lsp.config("neocmake", {
 				cmd = { "neocmakelsp", "stdio" },
-				capabilities = require("blink.cmp").get_lsp_capabilities(),
 				root_markers = { "CMakeLists.txt", "CMakePresets.json", ".git" },
 				init_options = {
 					format = { enable = true },
 					lint = { enable = true },
 					scan_cmake_in_package = true,
+				},
+			})
+
+			-- [Typst]
+			vim.lsp.config("tinymist", {
+				settings = {
+					formatterMode = "typstyle",
+					exportPdf = "never",
+					semanticTokens = "disable",
 				},
 			})
 
@@ -160,7 +180,15 @@ return {
 			-- Default list of enabled providers defined so that you can extend it
 			-- elsewhere in your config, without redefining it, due to `opts_extend`
 			sources = {
-				default = { "mooncake", "lazydev", "lsp", "path", "snippets", "buffer" },
+				default = { "lsp", "path", "snippets", "buffer" },
+				per_filetype = {
+					lua = { inherit_defaults = true, "lazydev" },
+					moonbit = { inherit_defaults = true, "mooncake" },
+					json = { inherit_defaults = true, "mooncake" },
+					sql = { "dadbod", "snippets", "buffer" },
+					mysql = { "dadbod", "snippets", "buffer" },
+					plsql = { "dadbod", "snippets", "buffer" },
+				},
 				providers = {
 					lazydev = {
 						name = "LazyDev",
@@ -170,7 +198,15 @@ return {
 					mooncake = {
 						name = "Mooncakes",
 						module = "moonbit.mooncakes.completion.blink",
+						enabled = function()
+							local name = vim.fn.expand("%:t")
+							return name == "moon.mod.json" or name == "moon.pkg"
+						end,
 						opts = { max_items = 100 },
+					},
+					dadbod = {
+						name = "Dadbod",
+						module = "vim_dadbod_completion.blink",
 					},
 				},
 			},
@@ -225,7 +261,7 @@ return {
 								styleLints = { enable = true },
 							},
 							procMacro = { enable = true },
-							cargo = { allFeatures = true },
+							cargo = { features = {} },
 							inlayHints = {
 								bindingModeHints = { enable = true },
 								closureReturnTypeHints = { enable = "with_block" },

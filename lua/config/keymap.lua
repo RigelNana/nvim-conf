@@ -7,9 +7,7 @@ map("n", "<leader>Q", "<cmd>confirm qa<cr>", { desc = "Quit Neovim" })
 
 -- 视觉模式下缩进不退出选中 (神技)
 map("v", "<", "<gv")
-map("n", "<", "<<") -- ???
 map("v", ">", ">gv")
-map("n", ">", ">>")
 
 -- 搜索后按 Esc 清除高亮
 map({ "i", "n" }, "<esc>", "<cmd>noh<cr><esc>", { desc = "Escape and Clear hlsearch" })
@@ -83,6 +81,15 @@ end, { desc = "Commands" })
 map("n", "<leader>sr", function()
 	Snacks.picker.resume()
 end, { desc = "Resume Picker" })
+map("n", "<leader>sd", function()
+	Snacks.picker.diagnostics()
+end, { desc = "Diagnostics (Workspace)" })
+map("n", "<leader>sD", function()
+	Snacks.picker.diagnostics_buffer()
+end, { desc = "Diagnostics (Buffer)" })
+map("n", "<leader>su", function()
+	Snacks.picker.undo()
+end, { desc = "Undo History" })
 map("n", "<leader>gg", function()
 	Snacks.lazygit()
 end, { desc = "Lazygit" })
@@ -99,12 +106,17 @@ map("n", "<leader>gf", function() Snacks.picker.git_log_file() end, { desc = "Fi
 map("n", "<leader>gL", function() Snacks.picker.git_log_line() end, { desc = "Line History" })
 map("n", "<leader>gH", function() Snacks.picker.git_diff() end, { desc = "Diff Hunks" })
 map("n", "<leader>gz", function() Snacks.picker.git_stash() end, { desc = "Git Stash" })
+map({ "n", "x" }, "<leader>go", function() Snacks.gitbrowse() end, { desc = "Git Open in Browser" })
 map("n", "<leader>gP", function() Snacks.terminal.open({ "git", "push" }, { cwd = vim.fn.getcwd() }) end, { desc = "Git Push" })
 map("n", "<leader>gF", function() Snacks.terminal.open({ "git", "fetch", "--all", "--prune" }, { cwd = vim.fn.getcwd() }) end, { desc = "Git Fetch All" })
 map("n", "<leader>gU", function() Snacks.terminal.open({ "git", "pull", "--ff-only" }, { cwd = vim.fn.getcwd() }) end, { desc = "Git Pull FF Only" })
 -- 诊断跳转
-map("n", "[d", vim.diagnostic.goto_prev, { desc = "Prev Diagnostic" })
-map("n", "]d", vim.diagnostic.goto_next, { desc = "Next Diagnostic" })
+map("n", "[d", function()
+	vim.diagnostic.jump({ count = -1, float = true })
+end, { desc = "Prev Diagnostic" })
+map("n", "]d", function()
+	vim.diagnostic.jump({ count = 1, float = true })
+end, { desc = "Next Diagnostic" })
 
 -- 配合 Snacks.picker 查看引用和定义
 map("n", "gd", function()
@@ -177,6 +189,27 @@ map("n", "<leader>vs", function()
 		if host then Snacks.terminal.open({ "ssh", host }) end
 	end)
 end, { desc = "SSH Connect" })
+map("n", "<leader>vo", function()
+	local hosts = {}
+	for _, file in ipairs(vim.fs.find({ "config" }, { path = vim.fn.expand("~/.ssh"), type = "file", limit = math.huge })) do
+		for line in io.lines(file) do
+			local host = line:match("^%s*[Hh]ost%s+([^%s*?!]+)%s*$")
+			if host then hosts[#hosts + 1] = host end
+		end
+	end
+	local function open_oil_ssh(host)
+		if not host or host == "" then return end
+		vim.ui.input({ prompt = "Remote path (" .. host .. "): ", default = "" }, function(path)
+			if path == nil then return end
+			vim.cmd("edit oil-ssh://" .. host .. "/" .. path)
+		end)
+	end
+	if #hosts == 0 then
+		vim.ui.input({ prompt = "SSH host: " }, open_oil_ssh)
+		return
+	end
+	vim.ui.select(hosts, { prompt = "Oil SSH host" }, open_oil_ssh)
+end, { desc = "SSH Browse/Edit (Oil)" })
 map("t", "<C-/>", "<cmd>close<cr>", { desc = "Hide Terminal" })
 map("t", "<Esc>", [[<C-\><C-n>]], { desc = "Terminal Normal Mode" })
 map("t", "jk", [[<C-\><C-n>]], { desc = "Terminal Normal Mode" })
@@ -202,17 +235,43 @@ end, { desc = "Line Diagnostics" })
 map({ "n", "v" }, "<C-_>", "gc", { remap = true, desc = "Toggle Comment" })
 map({ "n", "v" }, "<C-/>", "gc", { remap = true, desc = "Toggle Comment" })
 
--- 3. 快速在下方/上方插入注释行
-map("n", "gco", "o<esc>Vcx<esc><cmd>lua require('ts-comments').comment()<cr>a ", { desc = "Comment Below" })
-map("n", "gcO", "O<esc>Vcx<esc><cmd>lua require('ts-comments').comment()<cr>a ", { desc = "Comment Above" })
+-- 3. 快速在下方/上方插入注释行（配合原生 gcc 与 ts-comments）
+map("n", "gco", "o<esc>Vcx<esc><cmd>normal gcc<cr>fxa<bs>", { desc = "Comment Below" })
+map("n", "gcO", "O<esc>Vcx<esc><cmd>normal gcc<cr>fxa<bs>", { desc = "Comment Above" })
 
 -- 4. 行尾注释 (A 代表 Append)
-map("n", "gcA", "A <esc>Vcx<esc><cmd>lua require('ts-comments').comment()<cr>a ", { desc = "Comment at end of line" })
-map("n", "K", function()
-	if not require("noice.lsp").scroll(4) then
-		vim.lsp.buf.hover()
+map("n", "gcA", function()
+	local ok, comments = pcall(require, "ts-comments.comments")
+	local cs = (ok and comments.get(vim.bo.filetype)) or vim.bo.commentstring
+	if not cs or cs == "" then cs = "# %s" end
+	local left, right = cs:match("^(.-)%s*%%s%s*(.*)$")
+	if not left then left, right = cs, "" end
+	left = left .. " "
+	if right ~= "" then right = " " .. right end
+	local row = vim.api.nvim_win_get_cursor(0)[1]
+	local line = vim.api.nvim_get_current_line()
+	local prefix = (line ~= "" and not line:match("%s$")) and " " or ""
+	vim.api.nvim_set_current_line(line .. prefix .. left .. right)
+	if right == "" then
+		vim.cmd("startinsert!")
+	else
+		vim.api.nvim_win_set_cursor(0, { row, #line + #prefix + #left })
+		vim.cmd("startinsert")
 	end
-end, { desc = "Hover / Scroll Documentation" })
+end, { desc = "Comment at end of line" })
+map("n", "K", function()
+	vim.lsp.buf.hover()
+end, { desc = "Hover / Focus Documentation" })
+map({ "n", "i", "s" }, "<c-f>", function()
+	if not require("noice.lsp").scroll(4) then
+		return "<c-f>"
+	end
+end, { silent = true, expr = true, desc = "Scroll Hover Forward" })
+map({ "n", "i", "s" }, "<c-b>", function()
+	if not require("noice.lsp").scroll(-4) then
+		return "<c-b>"
+	end
+end, { silent = true, expr = true, desc = "Scroll Hover Backward" })
 
 -- 宏展开
 map("n", "<leader>me", function()
@@ -403,6 +462,68 @@ map("n", "<leader>ls", function()
 	local script = ([[const s=require(%q);s.start({root:%q,file:%s,host:'127.0.0.1',port:5500,open:true});]]):format(module, root, rel and string.format("%q", rel) or "null")
 	Snacks.terminal.toggle({ "node", "-e", script }, { cwd = root })
 end, { desc = "Live Server Toggle" })
+
+-- Open PDF (or compile Typst -> PDF) in Zathura / Sioyek
+local function open_pdf_with(viewer)
+	local file = vim.fn.expand("%:p")
+	local ft = vim.bo.filetype
+	local function launch(pdf)
+		vim.system({ viewer, pdf }, { detach = true })
+	end
+	if file:lower():match("%.pdf$") then
+		launch(file)
+		return
+	end
+	if ft == "typst" then
+		local pdf = file:gsub("%.typ$", ".pdf")
+		vim.notify("Compiling Typst -> PDF...", vim.log.levels.INFO)
+		vim.system({ "typst", "compile", file, pdf }, {}, vim.schedule_wrap(function(res)
+			if res.code ~= 0 then
+				vim.notify("typst compile failed:\n" .. (res.stderr or ""), vim.log.levels.ERROR)
+				return
+			end
+			launch(pdf)
+		end))
+		return
+	end
+	local sibling = vim.fn.expand("%:p:r") .. ".pdf"
+	if vim.uv.fs_stat(sibling) then
+		launch(sibling)
+	else
+		vim.notify("No PDF found for current buffer", vim.log.levels.WARN)
+	end
+end
+map("n", "<leader>lz", function() open_pdf_with("zathura") end, { desc = "Open PDF in Zathura" })
+map("n", "<leader>lS", function() open_pdf_with("sioyek") end, { desc = "Open PDF in Sioyek" })
+map("n", "<leader>lt", function()
+	local file = vim.fn.expand("%:p")
+	local ft = vim.bo.filetype
+	local function spawn_kitty(title, cmd)
+		if vim.env.KITTY_LISTEN_ON and vim.env.KITTY_LISTEN_ON ~= "" then
+			vim.system({ "kitty", "@", "launch", "--type=window", "--location=vsplit", "--title", title, unpack(cmd) }, { detach = true })
+		else
+			vim.system({ "kitty", "--title", title, unpack(cmd) }, { detach = true })
+		end
+	end
+	if ft == "typst" then
+		local pdf = file:gsub("%.typ$", ".pdf")
+		local script = table.concat({
+			"typst compile " .. vim.fn.shellescape(file) .. " " .. vim.fn.shellescape(pdf) .. " || { echo ''; printf 'Press Enter to close...'; read -r _; exit 1; }",
+			"typst watch " .. vim.fn.shellescape(file) .. " " .. vim.fn.shellescape(pdf) .. " >/dev/null 2>&1 &",
+			"wpid=$!",
+			"trap 'kill $wpid 2>/dev/null || true' EXIT INT TERM",
+			"tdf " .. vim.fn.shellescape(pdf),
+		}, "\n")
+		spawn_kitty("Typst PDF: " .. vim.fn.fnamemodify(pdf, ":t"), { "sh", "-c", script })
+		return
+	end
+	local pdf = file:lower():match("%.pdf$") and file or (vim.fn.expand("%:p:r") .. ".pdf")
+	if vim.uv.fs_stat(pdf) then
+		spawn_kitty("PDF: " .. vim.fn.fnamemodify(pdf, ":t"), { "tdf", pdf })
+	else
+		vim.notify("No PDF found for current buffer", vim.log.levels.WARN)
+	end
+end, { desc = "Live PDF Preview in Terminal (tdf)" })
 
 -- C/C++ header/source switch
 map("n", "go", "<cmd>ClangdSwitchSourceHeader<cr>", { desc = "Switch Header/Source" })

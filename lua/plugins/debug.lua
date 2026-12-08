@@ -228,7 +228,7 @@ return {
 				type = "executable",
 				command = "python3",
 				args = { "-m", "debugpy.adapter" },
-				options = { env = { PYTHONPATH = debugpy } },
+				options = debugpy and { env = { PYTHONPATH = debugpy } } or nil,
 			}
 			dap.configurations.python = {
 				{

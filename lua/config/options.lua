@@ -6,6 +6,7 @@ opt.relativenumber = true
 opt.cursorline = true
 opt.signcolumn = "yes"
 opt.termguicolors = true
+opt.showmode = false
 opt.wrap = false
 opt.scrolloff = 8
 opt.sidescrolloff = 8
@@ -46,4 +47,11 @@ opt.inccommand = "nosplit"
 opt.fillchars = {
     eob = " ",
 }
+
+opt.foldmethod = "expr"
+opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+opt.foldlevel = 99
+opt.foldlevelstart = 99
+opt.foldenable = true
+opt.foldtext = ""
 

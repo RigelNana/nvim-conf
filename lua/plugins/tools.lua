@@ -117,4 +117,40 @@ return {
 			vim.g.mkdp_theme = "dark"
 		end,
 	},
+	{
+		"chomosuke/typst-preview.nvim",
+		ft = "typst",
+		version = "1.*",
+		opts = {
+			dependencies_bin = {
+				tinymist = "tinymist",
+			},
+		},
+		keys = {
+			{ "<leader>lp", "<cmd>TypstPreviewToggle<cr>", ft = "typst", desc = "Typst Live Preview" },
+			{ "<leader>lP", "<cmd>TypstPreviewSyncCursor<cr>", ft = "typst", desc = "Typst Sync Cursor" },
+		},
+	},
+	{
+		"MagicDuck/grug-far.nvim",
+		cmd = "GrugFar",
+		opts = { headerMaxWidth = 80 },
+		keys = {
+			{
+				"<leader>sR",
+				function()
+					local grug = require("grug-far")
+					local ext = vim.bo.buftype == "" and vim.fn.expand("%:e")
+					grug.open({
+						transient = true,
+						prefills = {
+							filesFilter = ext and ext ~= "" and "*." .. ext or nil,
+						},
+					})
+				end,
+				mode = { "n", "x" },
+				desc = "Search and Replace (grug-far)",
+			},
+		},
+	},
 }

@@ -15,12 +15,14 @@ vim.api.nvim_create_autocmd("BufEnter", {
 	group = vim.api.nvim_create_augroup("ProjectRoot", { clear = true }),
 	callback = function(args)
 		if vim.bo[args.buf].buftype ~= "" then return end
+		local bufname = vim.api.nvim_buf_get_name(args.buf)
+		if bufname == "" then return end
 		local manifest = vim.fs.find({
 			"pixi.toml", "pixi.lock", "uv.toml", "uv.lock", "pyproject.toml",
 			"justfile", "Justfile", ".justfile", "mise.toml", ".mise.toml", ".mise",
 			"Cargo.toml", "go.work", "go.mod", "package.json", "setup.cfg",
 			"requirements.txt", "xmake.lua", "CMakeLists.txt", "Makefile",
-		}, { path = vim.api.nvim_buf_get_name(args.buf), upward = true })[1]
+		}, { path = bufname, upward = true })[1]
 		local root = manifest and vim.fs.dirname(manifest) or vim.fs.root(args.buf, ".git")
 		if not root and vim.tbl_contains({
 			"rust", "python", "go", "javascript", "javascriptreact", "typescript", "typescriptreact", "c", "cpp",
@@ -45,6 +47,7 @@ local shellcheck_severity = {
 
 local function run_shellcheck(buf)
 	if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].filetype ~= "sh" then return end
+	if vim.fn.executable(shellcheck) ~= 1 then return end
 	if shellcheck_jobs[buf] then shellcheck_jobs[buf]:kill(15) end
 	local changedtick = vim.b[buf].changedtick
 	shellcheck_jobs[buf] = vim.system({ shellcheck, "--format=json1", "-" }, {

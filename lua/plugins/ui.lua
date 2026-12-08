@@ -1,6 +1,7 @@
 return {
 	{
-		"echasnovski/mini.icons",
+		"nvim-mini/mini.icons",
+		lazy = true,
 		opts = {
 			mock_nvim_web_devicons = true,
 		},
@@ -119,7 +120,7 @@ return {
 				["<BS>"] = "actions.parent",
 			},
 		},
-		dependencies = { { "nvim-mini/mini.icons", opts = {} } },
+		dependencies = { "nvim-mini/mini.icons" },
 		lazy = false,
 	},
 	{
@@ -167,24 +168,19 @@ return {
 				bottom_search = true, -- 经典的底部搜索（如果习惯屏幕中间可以设为 false）
 				command_palette = true, -- 输入命令时，命令行会浮动在屏幕上方
 				long_message_to_split = true, -- 超过一定长度的消息会自动进入分屏，不再挡路
-				inc_rename = false, -- 如果你没装 inc-rename.nvim 请设为 false
+				inc_rename = true, -- 联动 inc-rename.nvim 实时浮窗预览
 				lsp_doc_border = true, -- 给文档加上漂亮的边框
 			},
 		},
 		dependencies = {
-			-- if you lazy-load any plugin below, make sure to add proper `module="..."` entries
 			"MunifTanjim/nui.nvim",
-			-- OPTIONAL:
-			--   `nvim-notify` is only needed, if you want to use the notification view.
-			--   If not available, we use `mini` as the fallback
-			"rcarriga/nvim-notify",
 		},
 	},
 	{
 		"Bekaboo/dropbar.nvim",
 		event = "VeryLazy",
 		dependencies = {
-			"nvim-telescope/telescope-fzf-native.nvim", -- 可选，用于更好的搜索性能
+			{ "nvim-telescope/telescope-fzf-native.nvim", build = "make" },
 			"nvim-mini/mini.icons",
 		},
 		keys = {
@@ -389,7 +385,14 @@ return {
 				topdelete = { text = "" },
 				changedelete = { text = "▎" },
 			},
-			current_line_blame = false,
+			current_line_blame = true,
+			current_line_blame_opts = {
+				virt_text = true,
+				virt_text_pos = "eol",
+				delay = 300,
+				ignore_whitespace = false,
+			},
+			current_line_blame_formatter = "  <author>, <author_time:%R> · <summary>",
 			on_attach = function(bufnr)
 				local gs = require("gitsigns")
 				local map = vim.keymap.set
@@ -398,7 +401,11 @@ return {
 				map("n", "<leader>gs", gs.stage_hunk, { buffer = bufnr, desc = "Stage Hunk" })
 				map("n", "<leader>gr", gs.reset_hunk, { buffer = bufnr, desc = "Reset Hunk" })
 				map("n", "<leader>gp", gs.preview_hunk, { buffer = bufnr, desc = "Preview Hunk" })
-				map("n", "<leader>gb", gs.blame_line, { buffer = bufnr, desc = "Blame Line" })
+				map("n", "<leader>gb", function()
+					gs.blame_line({ full = true })
+				end, { buffer = bufnr, desc = "Blame Line (Full)" })
+				map("n", "<leader>gt", gs.blame, { buffer = bufnr, desc = "Blame File (Sidebar)" })
+				map("n", "<leader>ub", gs.toggle_current_line_blame, { buffer = bufnr, desc = "Toggle Inline Git Blame" })
 				map("n", "<leader>gd", gs.diffthis, { buffer = bufnr, desc = "Diff This" })
 			end,
 		},
@@ -422,6 +429,7 @@ return {
 			},
 			icons = { breadcrumb = "»", separator = "›", group = "󰉋 " },
 			spec = {
+				{ "<leader>a", group = "AI (OMP)", icon = "󰚩 " },
 				{ "<leader>b", group = "Buffers", icon = "󰓩 " },
 				{ "<leader>c", group = "Code", icon = "󰅩 " },
 				{ "<leader>cg", group = "Go", icon = " " },
@@ -442,7 +450,7 @@ return {
 				{ "<leader>u", group = "Toggles", icon = "󰔡 " },
 				{ "<leader>R", group = "REST", icon = "󰖟 " },
 				{ "<leader>t", group = "Tests", icon = "󰙨 " },
-				{ "<leader>w", proxy = "<c-w>", group = "Windows", icon = "󰖲 " },
+				{ "<leader>W", proxy = "<c-w>", group = "Windows", icon = "󰖲 " },
 				{ "<leader>x", group = "Xmake", icon = "󱓞 " },
 				{ "<leader>v", group = "Remote / Containers", icon = "󰢹 " },
 				{ "<leader>z", group = "Focus", icon = "󰈈 " },
@@ -481,5 +489,60 @@ return {
 			{ "<leader>gh", "<cmd>DiffviewFileHistory %<cr>", desc = "File History" },
 		},
 		opts = {},
+	},
+	{
+		"isakbm/gitgraph.nvim",
+		dependencies = { "sindrets/diffview.nvim" },
+		opts = {
+			git_cmd = "git",
+			symbols = {
+				merge_commit = "◇",
+				commit = "●",
+				merge_commit_end = "◇",
+				commit_end = "●",
+			},
+			format = {
+				timestamp = "%Y-%m-%d %H:%M",
+				fields = { "hash", "timestamp", "author", "branch_name", "tag" },
+			},
+			hooks = {
+				on_select_commit = function(commit)
+					vim.cmd("DiffviewOpen " .. commit.hash .. "^!")
+				end,
+				on_select_range_commit = function(from, to)
+					vim.cmd("DiffviewOpen " .. from.hash .. "~1.." .. to.hash)
+				end,
+			},
+		},
+		keys = {
+			{
+				"<leader>gG",
+				function()
+					if vim.bo.filetype == "gitgraph" then
+						if #vim.api.nvim_list_tabpages() > 1 then
+							vim.cmd("tabclose")
+						else
+							vim.cmd("b#")
+						end
+						return
+					end
+					if not Snacks.git.get_root() then
+						vim.notify("Not inside a git repository", vim.log.levels.WARN)
+						return
+					end
+					vim.cmd("tabnew")
+					require("gitgraph").draw({}, { all = true, max_count = 5000 })
+					local buf = vim.api.nvim_get_current_buf()
+					vim.keymap.set("n", "q", function()
+						if #vim.api.nvim_list_tabpages() > 1 then
+							vim.cmd("tabclose")
+						else
+							vim.cmd("b#")
+						end
+					end, { buffer = buf, silent = true, desc = "Close Git Graph" })
+				end,
+				desc = "Git Graph (All Branches)",
+			},
+		},
 	},
 }

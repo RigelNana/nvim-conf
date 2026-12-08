@@ -12,8 +12,8 @@ return {
 		},
 	},
 
-	{ "nvim-mini/mini.ai", version = false },
-	{ "nvim-mini/mini.surround", version = false },
+	{ "nvim-mini/mini.ai", version = false, event = "VeryLazy", opts = {} },
+	{ "nvim-mini/mini.surround", version = false, event = "VeryLazy", opts = {} },
 	{
 		"folke/ts-comments.nvim",
 		opts = {},
@@ -83,6 +83,8 @@ return {
 				json = { "oxfmt" },
 				css = { "oxfmt" },
 				html = { "oxfmt" },
+				markdown = { "oxfmt" },
+				typst = { "typstyle" },
 				["_"] = { "trim_whitespace" },
 			},
 			formatters = {
@@ -123,8 +125,9 @@ return {
 		end,
 	},
 	{
-		"echasnovski/mini.pairs",
+		"nvim-mini/mini.pairs",
 		version = false,
+		event = "InsertEnter",
 		opts = {
 			mappings = {
 				-- 括号：右边是字母/数字时不配对
@@ -147,6 +150,7 @@ return {
 	},
 	{
 		"smjonas/inc-rename.nvim",
+		cmd = "IncRename",
 		opts = {},
 	},
 	{
@@ -189,7 +193,10 @@ return {
 	},
 	{
 		"h-hg/fcitx.nvim",
-		lazy = false,
+		event = "InsertEnter",
+		cond = function()
+			return vim.fn.executable("fcitx5-remote") == 1 or vim.fn.executable("fcitx-remote") == 1
+		end,
 	},
 	{
 		"saecki/crates.nvim",
